@@ -1,15 +1,29 @@
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    const symbol = (url.searchParams.get("symbol") || "TATASTEEL").toUpperCase();
-    const target = `https://groww.in/v1/api/charting_service/v2/chart/delayed/exchange/NSE/segment/CASH/${symbol}/daily?intervalInMinutes=1&minimal=true`;
-    const res = await fetch(target, { headers: { "User-Agent": "Mozilla/5.0" } });
-    const data = await res.json();
-    const candles = data.candles || [];
-    const price = candles.length ? candles[candles.length - 1][4] : 0;
-    const prev = candles.length > 1 ? candles[0][1] : price;
-    return new Response(JSON.stringify({ symbol, price, prev }), {
+    const sym = (url.searchParams.get("symbol") || "TATASTEEL").toUpperCase();
+    const hdr = {
+      "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36",
+      "Accept": "application/json, text/plain, */*",
+      "Referer": "https://www.nseindia.com/"
+    };
+    let price = 0, prev = 0;
+
+    try {
+      const ck = await fetch("https://www.nseindia.com", { headers: hdr });
+      const cookie = ck.headers.get("set-cookie") || "";
+      const r = await fetch(`https://www.nseindia.com/api/quote-equity?symbol=${encodeURIComponent(sym)}`, {
+        headers: { ...hdr, "Cookie": cookie }
+      });
+      const j = await r.json();
+      if (j?.priceInfo?.lastPrice) {
+        price = j.priceInfo.lastPrice;
+        prev = j.priceInfo.previousClose || price;
+      }
+    } catch (e) {}
+
+    return new Response(JSON.stringify({ symbol: sym, price, prev }), {
       headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
     });
   }
-}; 
+};
